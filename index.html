@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <title>Fadzar Analyzer | Football Intelligence</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <style>
+    .lineup-lookup-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.lineup-lookup-heading p{margin:.35rem 0 0}.lineup-status{margin-top:1rem;padding:.8rem 1rem;border-radius:10px;background:rgba(120,140,160,.10);font-size:.92rem}.lineup-status p{margin:.35rem 0}.lineup-status small,.lineup-player-list small,.sidelined-list small{display:block;opacity:.72;font-size:.78rem;margin-top:.12rem}.lineup-results{margin-top:1rem}.lineup-team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.lineup-team{border:1px solid rgba(120,140,160,.25);border-radius:12px;padding:1rem;min-width:0}.lineup-team h4{margin:0}.lineup-count{font-size:.8rem;opacity:.7;margin:.25rem 0 .75rem}.lineup-player-list,.sidelined-list{list-style:none;margin:0;padding:0}.lineup-player-list li,.sidelined-list li{display:flex;gap:.65rem;align-items:center;padding:.48rem 0;border-bottom:1px solid rgba(120,140,160,.14)}.lineup-player-list li:last-child,.sidelined-list li:last-child{border-bottom:0}.lineup-shirt{min-width:1.5rem;font-size:.8rem;opacity:.7}.lineup-empty,.lineup-muted{font-size:.86rem;opacity:.7}.sidelined-heading{font-size:.82rem;font-weight:700;margin-top:1rem;margin-bottom:.3rem}.sidelined-list li{display:block}.lineup-lookup-card{grid-column:1/-1}@media(max-width:700px){.lineup-team-grid{grid-template-columns:1fr}.lineup-lookup-heading .button{width:100%}}
+
+    .jackpot-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.7fr);gap:1rem}
+    .jackpot-input{width:100%;min-height:280px;resize:vertical;font:inherit;line-height:1.55;padding:1rem;border:1px solid var(--border-color,#d9dee7);border-radius:12px;background:var(--panel-bg,#fff);color:inherit}
+    .jackpot-help{font-size:.88rem;color:var(--muted,#687386);line-height:1.5}
+    .jackpot-actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:1rem}
+    .jackpot-results{margin-top:1.5rem}
+    .jackpot-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:1rem 0}
+    .jackpot-stat{padding:1rem;border:1px solid var(--border-color,#d9dee7);border-radius:12px;background:var(--panel-bg,#fff);min-width:0}
+    .jackpot-stat span{display:block;color:var(--muted,#687386);font-size:.8rem}.jackpot-stat strong{display:block;font-size:1.35rem;margin-top:.35rem;overflow-wrap:anywhere}
+    .jackpot-table-wrap{overflow-x:auto;border:1px solid var(--border-color,#d9dee7);border-radius:12px}
+    .jackpot-table{width:100%;border-collapse:collapse;min-width:760px}.jackpot-table th,.jackpot-table td{padding:.75rem .85rem;text-align:left;border-bottom:1px solid var(--border-color,#e5e9ef);vertical-align:middle}
+    .jackpot-table th{font-size:.78rem;color:var(--muted,#687386);font-weight:700;background:rgba(120,140,160,.08)}
+    .jackpot-table tr:last-child td{border-bottom:0}.jackpot-table td strong{display:block}
+    .jackpot-pick{display:inline-flex;border-radius:999px;padding:.35rem .6rem;font-size:.78rem;font-weight:800;background:rgba(120,140,160,.13)}
+    .jackpot-pick.draw{background:#fff3d6;color:#805700}.jackpot-pick.home{background:#e8f5ec;color:#176534}.jackpot-pick.away{background:#e7efff;color:#244e9a}
+    .jackpot-risk{display:inline-flex;border-radius:999px;padding:.3rem .5rem;font-size:.75rem;font-weight:700;white-space:nowrap}
+    .jackpot-risk.low{background:#e8f5ec;color:#176534}.jackpot-risk.moderate{background:#fff3d6;color:#805700}.jackpot-risk.high{background:#fde8e7;color:#9b2520}.jackpot-risk.unknown{background:#edf0f4;color:#4b5563}
+    .jackpot-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.jackpot-signal{padding:1rem;border:1px solid var(--border-color,#d9dee7);border-radius:12px}
+    .jackpot-signal h3{margin:.1rem 0 .45rem}.jackpot-signal p{margin:.25rem 0;color:var(--muted,#687386);line-height:1.5}
+    .jackpot-bar{height:7px;border-radius:999px;background:#e9edf2;overflow:hidden;margin:.45rem 0}.jackpot-bar span{display:block;height:100%;background:#d97706}
+    .jackpot-muted{color:var(--muted,#687386);font-size:.88rem;line-height:1.5}
+    @media(max-width:800px){.jackpot-entry-grid{grid-template-columns:1fr}.jackpot-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.jackpot-signals{grid-template-columns:1fr}}
+
+  </style>
+
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-lockup">
+        <div class="brand-mark">F<span>+</span></div>
+        <div><div class="brand-name">FADZAR</div><div class="brand-subtitle">ANALYZER</div></div>
+      </div>
+      <div class="sidebar-label">WORKSPACE</div>
+      <button class="nav-item active" data-view="predict"><span>◉</span> Match prediction</button>
+      <button class="nav-item" data-view="jackpot"><span>▤</span> Jackpot analysis</button>
+      <button class="nav-item" data-view="data"><span>▦</span> Data & model status</button>
+      <button class="nav-item" data-view="backtest"><span>⌁</span> Backtesting</button>
+      <div class="sidebar-bottom">
+        <div class="api-indicator"><span id="api-dot" class="status-dot"></span><span id="api-status">Connecting to engine…</span></div>
+        <p>Football intelligence<br>Built on historical evidence</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">FOOTBALL INTELLIGENCE PLATFORM</div><h1 id="page-title">Match prediction</h1></div>
+        <div class="top-actions"><span class="live-pill"><span></span> MODEL WORKSPACE</span><button class="button button-quiet" id="refresh-status">Refresh status ↻</button></div>
+      </header>
+
+      <section id="view-predict" class="view active">
+        <div class="hero">
+          <div><div class="hero-kicker">DATA-DRIVEN MATCH ANALYSIS</div><h2>See the match beyond the scoreline.</h2><p>Blend historical results, team strength, form, line-up context and fixture congestion into one evidence-led forecast.</p></div>
+          <div class="hero-orb"><div class="orb-ring"></div><div class="orb-core">F<span>+</span></div><div class="orb-caption">FADZAR ENGINE</div></div>
+        </div>
+
+        <div class="section-heading"><div><h2>Build your fixture</h2><p>Choose a competition and enter the home and away teams.</p></div><span class="tag">PRE-MATCH</span></div>
+        <form id="prediction-form">
+          <div class="fixture-grid">
+            <label class="field"><span>Competition</span><select id="league"><option value="">All supported leagues</option></select></label>
+            <div class="team-card home-team"><div class="team-icon">H</div><label class="field"><span>Home team</span><input id="home" required placeholder="e.g. Arsenal" autocomplete="off"></label></div>
+            <div class="versus">VS</div>
+            <div class="team-card away-team"><div class="team-icon">A</div><label class="field"><span>Away team</span><input id="away" required placeholder="e.g. Liverpool" autocomplete="off"></label></div>
+          </div>
+
+          <div class="section-heading context-heading"><div><h2>Line-up & match context</h2><p>Optional inputs let you account for absences, rotation, suspensions and fatigue.</p></div><button type="button" id="toggle-context" class="text-button">Hide context −</button></div>
+          <div id="context-panel" class="context-grid">
+            <div class="context-card full-span lineup-lookup-card">
+              <div class="lineup-lookup-heading"><div><h3>Automatic team line-ups</h3><p>Fetch expected or confirmed players and reported unavailable players from Sportmonks.</p></div><button type="button" class="button button-secondary" id="load-lineups">Load line-ups</button></div>
+              <div id="lineup-status" class="lineup-status" role="status">Enter both teams, then load line-ups. Predicted players will be clearly labelled.</div>
+              <div id="lineup-results" class="lineup-results"></div>
+            </div>
+            <div class="context-card">
+              <h3>Home team</h3>
+              <label class="field"><span>Attacking players unavailable</span><input id="home_attack_absences" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Defensive players unavailable</span><input id="home_defence_absences" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Key players expected to be rested</span><input id="home_key_players_resting" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Attacking suspensions</span><input id="home_attack_suspensions" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Defensive suspensions</span><input id="home_defence_suspensions" type="number" min="0" max="5" value="0"></label>
+              <div class="split-fields"><label class="field"><span>Rest days</span><input id="home_rest_days" type="number" min="0" max="14" value="4"></label><label class="field"><span>Matches in 7 days</span><input id="home_matches_7d" type="number" min="0" max="5" value="1"></label></div>
+              <label class="check-field"><input id="home_rotation_expected" type="checkbox"><span>Rotation expected due to another competition</span></label>
+            </div>
+            <div class="context-card">
+              <h3>Away team</h3>
+              <label class="field"><span>Attacking players unavailable</span><input id="away_attack_absences" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Defensive players unavailable</span><input id="away_defence_absences" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Key players expected to be rested</span><input id="away_key_players_resting" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Attacking suspensions</span><input id="away_attack_suspensions" type="number" min="0" max="5" value="0"></label>
+              <label class="field"><span>Defensive suspensions</span><input id="away_defence_suspensions" type="number" min="0" max="5" value="0"></label>
+              <div class="split-fields"><label class="field"><span>Rest days</span><input id="away_rest_days" type="number" min="0" max="14" value="4"></label><label class="field"><span>Matches in 7 days</span><input id="away_matches_7d" type="number" min="0" max="5" value="1"></label></div>
+              <label class="check-field"><input id="away_rotation_expected" type="checkbox"><span>Rotation expected due to another competition</span></label>
+            </div>
+            <div class="context-card full-span live-context"><h3>Live match controls (optional)</h3><div class="live-controls"><label class="field"><span>Current match minute (0 = pre-match)</span><input id="match_minute" type="number" min="0" max="120" value="0"></label><p>Red-card effects are applied only when the minute is greater than zero. Yellow cards are not treated as red cards; suspension counts above should include only players actually unavailable under competition rules.</p></div></div>
+            <div class="notice full-span"><strong>Important:</strong> Context adjustments are transparent heuristics, not learned player valuations. Enter confirmed or reliably reported information only. Yellow-card accumulation rules vary by competition; enter players only when they are actually suspended. Live red-card effects are approximate and not a replacement for a trained live-event model.</div>
+          </div>
+
+          <div class="form-footer"><div class="form-note"><span>✦</span> Historical models · Ensemble probabilities · Context adjustments</div><button class="button button-primary" id="analyse-btn" type="submit">Analyse fixture <span>→</span></button></div>
+        </form>
+
+        <div id="error-box" class="error-box hidden"></div>
+        <div id="loading" class="loading hidden"><div class="spinner"></div><div><strong>Analysing historical evidence…</strong><span>Loading match history and calculating model probabilities.</span></div></div>
+        <section id="results" class="results hidden">
+          <div class="section-heading"><div><h2>Prediction report</h2><p id="report-subtitle">Model ensemble and supporting evidence.</p></div><span class="tag tag-green">ANALYSIS COMPLETE</span></div>
+          <div class="result-hero">
+            <div class="result-title"><div class="eyebrow">MOST LIKELY OUTCOME</div><h2 id="result-outcome">Home win</h2><p id="result-match"></p></div>
+            <div class="result-score"><span>EXPECTED GOALS</span><strong id="expected-score">1.42 <i>–</i> 1.08</strong></div>
+          </div>
+          <div class="probability-grid" id="probabilities"></div>
+          <div class="report-grid">
+            <div class="panel"><div class="panel-heading"><div><h3>Model comparison</h3><p>How the component models view this fixture.</p></div></div><div id="model-list" class="model-list"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Top scorelines</h3><p>Most probable exact scores from the score model.</p></div></div><div id="score-list" class="score-list"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Monte Carlo simulation</h3><p>Repeated simulated scorelines using the estimated goal rates.</p></div></div><p id="monte-carlo-summary" class="muted">Simulation results will appear here.</p><div id="monte-carlo-list" class="score-list"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Team form snapshot</h3><p>Recent historical evidence.</p></div></div><div id="form-list" class="form-list"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Context adjustments</h3><p>Availability and schedule inputs used.</p></div></div><div id="context-summary" class="context-summary"></div></div>
+          </div>
+          <div class="notice"><strong>Read this correctly:</strong> probabilities are estimates, not guarantees. Exact score predictions are particularly uncertain. Context inputs use bounded heuristics until verified player-level historical data is integrated.</div>
+        </section>
+      </section>
+
+      <section id="view-jackpot" class="view">
+        <div class="section-heading">
+          <div><h2>Jackpot analysis</h2><p>Enter 15 or 17 fixtures together, then analyse the full slate in one request.</p></div>
+          <span class="tag">MULTI-MATCH</span>
+        </div>
+        <div class="panel">
+          <div class="jackpot-entry-grid">
+            <div>
+              <label class="field" for="jackpot-fixtures"><span>Fixtures — one match per line</span></label>
+              <textarea id="jackpot-fixtures" class="jackpot-input" spellcheck="false" placeholder="Arsenal, Chelsea&#10;Liverpool, Tottenham&#10;Real Madrid, Barcelona"></textarea>
+              <p class="jackpot-help">Use <strong>Home Team, Away Team</strong> or <strong>Home Team vs Away Team</strong>. Blank lines are ignored. Up to 30 fixtures are supported; 15 and 17 are ideal for your jackpot.</p>
+            </div>
+            <div>
+              <label class="field"><span>Competition (optional shared filter)</span><select id="jackpot-league"><option value="">All supported leagues</option></select></label>
+              <div class="notice"><strong>What the report gives you</strong><p>Every fixture's Home / Draw / Away probabilities, the most likely outcome, draw-risk signal, and a slate-level summary of draw candidates and uncertain matches.</p></div>
+              <div class="notice"><strong>About connected matches</strong><p>We can identify shared patterns across this slate, but the probabilities alone cannot prove that one match's outcome causes or predicts another. The report labels these as exploratory signals, not verified correlations.</p></div>
+            </div>
+          </div>
+          <div class="jackpot-actions">
+            <button class="button button-primary" id="analyse-jackpot" type="button">Analyse all fixtures →</button>
+            <button class="button button-secondary" id="clear-jackpot" type="button">Clear fixtures</button>
+            <span id="jackpot-count" class="jackpot-help">0 fixtures entered</span>
+          </div>
+        </div>
+        <div id="jackpot-error" class="error-box hidden"></div>
+        <div id="jackpot-loading" class="loading hidden"><div class="spinner"></div><div><strong>Analysing the full jackpot slate…</strong><span>MatchIQ will return one prediction per fixture. This may take a while for 15–17 games.</span></div></div>
+        <section id="jackpot-report" class="jackpot-results hidden">
+          <div class="section-heading"><div><h2>Whole-slate report</h2><p id="jackpot-subtitle">Combined view of all analysed fixtures.</p></div><span class="tag tag-green">SLATE ANALYSED</span></div>
+          <div id="jackpot-summary" class="jackpot-summary-grid"></div>
+          <div class="jackpot-signals" id="jackpot-signals"></div>
+          <div class="panel">
+            <div class="panel-heading"><div><h3>Fixture-by-fixture predictions</h3><p>Sort mentally by draw probability, outcome probability and risk signal. Probabilities are estimates, not guarantees.</p></div></div>
+            <div class="jackpot-table-wrap"><table class="jackpot-table"><thead><tr><th># / Fixture</th><th>Home</th><th>Draw</th><th>Away</th><th>Top pick</th><th>Draw signal</th><th>Expected goals</th></tr></thead><tbody id="jackpot-table-body"></tbody></table></div>
+          </div>
+          <div class="notice"><strong>Interpretation limit:</strong> the slate summary is descriptive. Multiplying each match's top-pick probability would assume independence and should not be treated as a reliable jackpot-win probability. Actual connected-outcome relationships require historical multi-match data and out-of-sample testing.</div>
+        </section>
+      </section>
+
+      <section id="view-data" class="view">
+        <div class="section-heading"><div><h2>Data & model status</h2><p>Check connectivity, historical coverage and machine-learning availability.</p></div><button class="button button-primary" id="load-data">Load data status</button></div>
+        <div id="data-cards" class="status-cards"></div>
+        <div class="panel"><div class="panel-heading"><div><h3>Supported competitions</h3><p>Competitions available in the historical data pipeline.</p></div></div><div id="league-list" class="league-list"><p class="muted">Load data status to view competition coverage.</p></div></div>
+        <div class="notice"><strong>Data source:</strong> Football-Data.co.uk. Coverage varies by competition and season. True xG is only used when the source provides genuine xG columns; ordinary goals are not mislabeled as xG.</div>
+      </section>
+
+      <section id="view-backtest" class="view">
+        <div class="section-heading"><div><h2>Model backtesting</h2><p>Evaluate predictions on later historical matches, not data used to fit the model.</p></div><button class="button button-primary" id="run-backtest">Run backtest</button></div>
+        <div class="backtest-callout"><div class="callout-icon">⌁</div><div><strong>Chronological evaluation</strong><p>Lower log loss and Brier score are better. A single holdout does not prove future performance; repeat across leagues and seasons.</p></div></div>
+        <div id="backtest-content" class="panel"><p class="muted">Run the backtest to load historical data and evaluate the available models. The first run can take time.</p></div>
+      </section>
+      <footer>Fadzar Analyzer <span>·</span> Evidence-led football predictions <span class="footer-right">Probabilities are not guarantees.</span></footer>
+    </main>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>
