@@ -102,6 +102,7 @@ NB_MODEL = None  # Gaussian Naive Bayes model
 STACK_MODEL = None  # Meta-classifier trained on chronological out-of-fold predictions
 STACK_BASE_MODELS = None
 ML_MODEL_SIGNATURE = None
+ML_MODEL_MATCHES = None
 ML_BASE_RATES = {"H": 0.45, "D": 0.27, "A": 0.28}
 ML_TEMPERATURE = 1.0
 ML_STATUS = "not trained"
@@ -518,7 +519,7 @@ def estimate_expected_goals(home, away, matches, weighted=False):
     a_xg_values = [x["xgf"] for x in a_venue if x.get("xgf") is not None]
     h_xga_values = [x["xga"] for x in h_venue if x.get("xga") is not None]
     a_xga_values = [x["xga"] for x in a_venue if x.get("xga") is not None]
-   
+
     # Blend genuine xG with goal-based estimates according to the
     # number of genuine observations, rather than using a fixed 65% weight.
     def blend_xg(xg_values, goal_rate):
@@ -878,44 +879,72 @@ def stacking_probabilities(meta_model, base_models, features):
 
 
 def monte_carlo_outcomes(home_xg, away_xg, simulations=20000, seed=42):
-    """Simulate independent Poisson scorelines; return outcome rates and top scores."""
-    import random
-    rng = random.Random(seed)
+    """Vectorised independent Poisson simulation; preserve the full simulation count and output format."""
+    import numpy as np
 
-    def sample_poisson(lam):
-        # Knuth sampler is efficient for football goal-rate values.
-        threshold = math.exp(-max(0.01, lam))
-        product = 1.0
-        count = 0
-        while product > threshold:
-            count += 1
-            product *= rng.random()
-        return count - 1
+    simulations = int(simulations)
+    if simulations <= 0:
+        raise ValueError("simulations must be a positive integer")
 
-    counts = {"1": 0, "X": 0, "2": 0}
-    scores = defaultdict(int)
-    for _ in range(simulations):
-        hg = sample_poisson(home_xg)
-        ag = sample_poisson(away_xg)
-        key = "1" if hg > ag else "2" if hg < ag else "X"
-        counts[key] += 1
-        scores[(hg, ag)] += 1
-    probs = {key: value / simulations for key, value in counts.items()}
+    home_rate = max(0.01, float(home_xg))
+    away_rate = max(0.01, float(away_xg))
+
+    rng = np.random.default_rng(seed)
+
+    # Generate every home and away score in vectorised operations.
+    home_goals = rng.poisson(home_rate, size=simulations)
+    away_goals = rng.poisson(away_rate, size=simulations)
+
+    home_wins = int(np.count_nonzero(home_goals > away_goals))
+    draws = int(np.count_nonzero(home_goals == away_goals))
+    away_wins = int(np.count_nonzero(home_goals < away_goals))
+
+    counts = {"1": home_wins, "X": draws, "2": away_wins}
+    probs = {
+        key: value / simulations
+        for key, value in counts.items()
+    }
+
+    # Count unique scorelines and retain the five most frequent.
+    score_pairs = np.column_stack((home_goals, away_goals))
+    unique_scores, score_counts = np.unique(
+        score_pairs, axis=0, return_counts=True
+    )
+    top_indices = np.argsort(-score_counts, kind="stable")[:5]
+
     top_scores = [
-        {"score": f"{h}-{a}", "home_goals": h, "away_goals": a,
-         "probability": count / simulations, "simulations": count}
-        for (h, a), count in sorted(scores.items(), key=lambda item: item[1], reverse=True)[:5]
+        {
+            "score": f"{int(unique_scores[i, 0])}-{int(unique_scores[i, 1])}",
+            "home_goals": int(unique_scores[i, 0]),
+            "away_goals": int(unique_scores[i, 1]),
+            "probability": int(score_counts[i]) / simulations,
+            "simulations": int(score_counts[i]),
+        }
+        for i in top_indices
     ]
-    return {"simulations": simulations, "probabilities": probs, "top_scores": top_scores,
-            "method": "Independent Poisson score simulation; reproducible seed"}
+
+    return {
+        "simulations": simulations,
+        "probabilities": probs,
+        "top_scores": top_scores,
+        "method": "Independent Poisson score simulation; reproducible seed",
+    }
 
 
 def get_ml_model(matches):
     """Train/cache both ML classifiers using the same chronological split."""
-    global ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS, ML_MODEL_SIGNATURE, ML_BASE_RATES, ML_TEMPERATURE, ML_STATUS
+    global ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS
+    global ML_MODEL_SIGNATURE, ML_MODEL_MATCHES, ML_BASE_RATES, ML_TEMPERATURE, ML_STATUS
     if not SKLEARN_AVAILABLE:
         ML_STATUS = "scikit-learn not installed; machine-learning models unavailable"
         return None
+    if (
+        ML_MODEL is not None
+        and LR_MODEL is not None
+        and NB_MODEL is not None
+        and ML_MODEL_MATCHES is matches
+    ):
+        return ML_MODEL
     signature_data = "\n".join(
         "|".join(str(match.get(field, "")) for field in (
             "league", "date_text", "home_key", "away_key",
@@ -927,6 +956,7 @@ def get_ml_model(matches):
     signature = hashlib.sha256(signature_data.encode("utf-8")).hexdigest()
     with MODEL_LOCK:
         if ML_MODEL is not None and LR_MODEL is not None and NB_MODEL is not None and ML_MODEL_SIGNATURE == signature:
+            ML_MODEL_MATCHES = matches
             return ML_MODEL
         X, y, dates = make_training_data(matches)
         if len(X) < 250 or len(set(y)) < 3:
@@ -983,6 +1013,7 @@ def get_ml_model(matches):
             ML_MODEL, LR_MODEL, NB_MODEL = gb_model, lr_model, nb_model
             STACK_MODEL, STACK_BASE_MODELS = stack_model, stack_base_models
             ML_MODEL_SIGNATURE = signature
+            ML_MODEL_MATCHES = matches
             ML_STATUS = (
                 f"Gradient Boosting and Logistic Regression trained on {len(X_train)} "
                 f"chronological examples; Gradient Boosting temperature calibrated on "
@@ -1811,9 +1842,13 @@ def run_live_ensemble_walk_forward(matches, test_fraction=0.20, test_matches=100
         return {"error": "The selected replay window contains no test fixtures."}
 
     global ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS
-    global ML_MODEL_SIGNATURE, ML_BASE_RATES, ML_TEMPERATURE, ML_STATUS
-    saved_state = (ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS,
-                   ML_MODEL_SIGNATURE, dict(ML_BASE_RATES), ML_TEMPERATURE, ML_STATUS)
+    global ML_MODEL_SIGNATURE, ML_MODEL_MATCHES, ML_BASE_RATES, ML_TEMPERATURE, ML_STATUS
+
+    saved_state = (
+        ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS,
+        ML_MODEL_SIGNATURE, ML_MODEL_MATCHES,
+        dict(ML_BASE_RATES), ML_TEMPERATURE, ML_STATUS
+    )
     actuals, predicted_rows = [], []
     skipped = 0
     component_counts = defaultdict(int)
@@ -1832,6 +1867,7 @@ def run_live_ensemble_walk_forward(matches, test_fraction=0.20, test_matches=100
                 # dataset, calibration window and base rates now all end before cutoff.
                 ML_MODEL = LR_MODEL = NB_MODEL = STACK_MODEL = STACK_BASE_MODELS = None
                 ML_MODEL_SIGNATURE = None
+                ML_MODEL_MATCHES = None
                 ML_BASE_RATES = {"H": 0.45, "D": 0.27, "A": 0.28}
                 ML_TEMPERATURE = 1.0
                 current_date = cutoff
@@ -1889,8 +1925,11 @@ def run_live_ensemble_walk_forward(matches, test_fraction=0.20, test_matches=100
             for name, _, _ in components:
                 component_counts[name] += 1
     finally:
-        (ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS,
-         ML_MODEL_SIGNATURE, old_rates, ML_TEMPERATURE, ML_STATUS) = saved_state
+        (
+            ML_MODEL, LR_MODEL, NB_MODEL, STACK_MODEL, STACK_BASE_MODELS,
+            ML_MODEL_SIGNATURE, ML_MODEL_MATCHES,
+            old_rates, ML_TEMPERATURE, ML_STATUS
+        ) = saved_state
         ML_BASE_RATES = old_rates
 
     if len(actuals) < 30:
